@@ -1,0 +1,121 @@
+version: '3.8'
+
+services:
+
+  # ──────────────────────────────────────────
+  # BASE DE DATOS
+  # ──────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: academica-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: academicaview
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - academica-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────
+  # MICROSERVICIOS BACKEND
+  # ──────────────────────────────────────────
+  ms-usuarios:
+    build: ./backend/ms-usuarios
+    container_name: ms-usuarios
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: academicaview
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - academica-net
+
+  ms-estudiantes:
+    build: ./backend/ms-estudiantes
+    container_name: ms-estudiantes
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+    environment:
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: academicaview
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - academica-net
+
+  ms-analitica:
+    build: ./backend/ms-analitica
+    container_name: ms-analitica
+    restart: unless-stopped
+    ports:
+      - "3003:3003"
+    environment:
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: academicaview
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - academica-net
+
+  # ──────────────────────────────────────────
+  # FRONTEND
+  # ──────────────────────────────────────────
+  frontend:
+    build: ./frontend
+    container_name: academica-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    networks:
+      - academica-net
+
+  # ──────────────────────────────────────────
+  # PYSPARK - ANÁLISIS DE DATOS
+  # ──────────────────────────────────────────
+  pyspark:
+    build: ./pyspark
+    container_name: academica-pyspark
+    environment:
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: academicaview
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - academica-net
+    profiles:
+      - analytics   # Solo corre cuando se llama: docker compose --profile analytics up pyspark
+
+# ──────────────────────────────────────────
+# VOLÚMENES Y REDES
+# ──────────────────────────────────────────
+volumes:
+  mysql_data:
+
+networks:
+  academica-net:
+    driver: bridge

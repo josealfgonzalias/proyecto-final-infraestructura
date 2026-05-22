@@ -1,0 +1,5 @@
+const CONFIG = {
+  API_USUARIOS:    'http://192.168.1.7:3001',
+  API_ESTUDIANTES: 'http://192.168.1.7:3002',
+  API_ANALITICA:   'http://192.168.1.7:3003'
+};

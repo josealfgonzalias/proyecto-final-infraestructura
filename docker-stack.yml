@@ -1,0 +1,97 @@
+version: '3.8'
+
+# ─────────────────────────────────────────────────────────
+# DOCKER SWARM STACK - AcademicaView
+# Desplegar con: docker stack deploy -c docker-stack.yml academica
+# ─────────────────────────────────────────────────────────
+
+services:
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: academicaview
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - academica-overlay
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+
+  ms-usuarios:
+    image: academica/ms-usuarios:latest
+    ports:
+      - "3001:3001"
+    environment:
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: academicaview
+    networks:
+      - academica-overlay
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 10s
+      restart_policy:
+        condition: on-failure
+
+  ms-estudiantes:
+    image: academica/ms-estudiantes:latest
+    ports:
+      - "3002:3002"
+    environment:
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: academicaview
+    networks:
+      - academica-overlay
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 10s
+      restart_policy:
+        condition: on-failure
+
+  ms-analitica:
+    image: academica/ms-analitica:latest
+    ports:
+      - "3003:3003"
+    environment:
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: academicaview
+    networks:
+      - academica-overlay
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  frontend:
+    image: academica/frontend:latest
+    ports:
+      - "8080:80"
+    networks:
+      - academica-overlay
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+volumes:
+  mysql_data:
+
+networks:
+  academica-overlay:
+    driver: overlay
